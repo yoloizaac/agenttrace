@@ -1,76 +1,48 @@
 # AgentTrace
 
-**Turn an AI coding session into an understandable development timeline.**
+**A coding agent says the tests pass. Which command ran, what failed first, and what changed in between?** AgentTrace turns the session log into a timeline you can inspect in your browser.
 
-AgentTrace is a local-first, browser-only tool that takes an exported AI
-coding-agent session log (Claude Code `.jsonl`, a JSON array, or pasted text)
-and turns it into a transparent review: what you asked for, what the agent did,
-which tools and commands ran, which files it touched, where commands failed,
-where it retried or corrected itself, and whether it verified its work.
+[Sample log](examples/sample-session.jsonl) · [See the filtered timeline](docs/showcase/timeline.png) · [Export format](src/export/markdown.ts) · [Project notes](https://yoloizaac.com/projects/agenttrace/)
 
-Everything runs in your browser. No API key, no database, no backend, no
-account, no external AI service, and no data ever leaves the page.
+[![AgentTrace with the synthetic sample loaded. The dashboard counts 28 events, ten tool calls and one failure.](docs/showcase/cover.png)](docs/showcase/overview.png)
 
----
+## Trace a failed test in a minute
 
-## Why this exists
+Use Node.js 22 and npm from the repository root.
 
-Long coding-agent sessions produce large exported logs. After the fact it is
-hard to answer simple questions from raw JSONL: what actually happened, where
-did it go wrong, did it check its own work. And pasting a private session into a
-hosted tool leaks your source code and possibly secrets. AgentTrace answers
-those questions locally, so the review is both fast and private.
-
-## Screenshot
-
-No static image is committed (kept honest: the capture tooling was unreliable in
-the build environment). The bundled sample renders a full dashboard on one
-click, so the fastest way to see it is to run it:
-
-```
-npm install
+```sh
+npm ci
 npm run dev
-# open the printed localhost URL and click "Load sample"
 ```
 
-You then see the header and privacy badge, six overview tiles (with "Detected
-failures: 1" in red), the tool-usage table, the heuristic Insights, and a
-filterable, searchable timeline of 28 event cards.
+Open the local URL printed by Vite, then choose **Load sample**. You can follow the entire example without providing your own logs.
 
-## Features
+1. **Check the totals.** The bundled sample contains 28 events and ten tool calls. One tool result reports an error.
+2. **Find the recovery.** In Timeline, select **Verification** and **Error** together. Four entries remain. Expand them to inspect the failed test, the passing test and the build.
+3. **Check the edit.** Reset the filters and search for `exportCsv`. Compare the file changes around the failed check.
+4. **Keep a record.** Download the Markdown report to review the timeline outside the app.
 
-- Three inputs: upload `.jsonl`, upload `.json` / `.txt`, or paste raw text.
-- Tolerant parser that normalises any of those into one event model and never
-  throws to the UI on malformed input.
-- Session overview: total events, user prompts, tool calls, detected failures,
-  verification events, and files touched.
-- Tool-usage table with success / failure counts where the log links a result
-  to its call.
-- Chronological timeline of expandable event cards, with errors and verification
-  visually distinct, filterable by category and searchable by text.
-- Insights: possible failure-to-retry sequences and likely verification actions,
-  each clearly labelled as a heuristic, plus parsing warnings.
-- One-click Markdown report export (summary, tools, files, failures,
-  verification, timeline highlights).
-- A bundled synthetic sample log so an evaluator can try it immediately.
+![AgentTrace filtering the bundled sample to three verification events and one error.](docs/showcase/timeline.png)
 
-## Privacy model
+## What counts as evidence?
 
-Privacy here is structural, not a promise:
+| Question | What the app can show |
+| --- | --- |
+| Did a tool report an error? | A linked result supplies the status. A missing result stays unknown. |
+| Was the next command a retry? | A similar command after a failure is a candidate. AgentTrace labels the inference. |
+| Was a test run? | A command name can suggest verification. Open its result to see what actually happened. |
 
-- All decoding and parsing use browser APIs only (`File.text()`, `JSON.parse`).
-- There is no `fetch`, `XMLHttpRequest`, `sendBeacon`, `WebSocket`, or
-  `EventSource` anywhere in the app. Two tests guard this: a source scan
-  (`privacy.test.ts`) and a runtime trap that drives the whole app while spying
-  on every network primitive (`egress.test.tsx`).
-- No analytics, no remote logging, no service worker.
-- All log content is rendered as escaped React text. There is no
-  `dangerouslySetInnerHTML` and no `eval`. Untrusted input is treated as text.
-- A visible "100% local, nothing uploaded" badge sits in the header so the claim
-  matches observable behaviour.
+The parser accepts Claude Code JSONL, JSON arrays, individual records and pasted text. Unrecognised input stays visible as an unknown event. The original log is still the source of truth.
 
-A file-size cap of 25 MB (hard) with a 10 MB soft warning protects the browser
-from pathological inputs; oversized files are rejected before being read.
+## Bring a log from SessionPorter
+
+[SessionPorter](https://github.com/yoloizaac/sessionporter) can export one selected session. Choose **Upload** and select `session.normalized.jsonl` from the reviewed bundle. Its sample is different from AgentTrace’s built-in example. The [synthetic handoff](docs/showcase/handoff.png) has **16 events, five tool calls, one failure and two verification events**.
+
+## Privacy and limits
+
+The browser parses the input locally. No account, API key or hosted model is required. A local viewer does not remove sensitive text from your input. Check exported reports and screenshots before sharing them.
+
+The UI warns above 10 MB and rejects files above 25 MB. The timeline displays at most 1,500 matching cards at once. Narrow the filters for longer sessions.
 
 ## Installation and commands
 
@@ -84,48 +56,18 @@ npm test         # run the Vitest suite (47 tests)
 npm run lint     # run ESLint
 ```
 
-Everything runs with `npm install` then `npm run dev`.
-
-## Accepted formats
-
-- **JSONL** (one JSON object per line): the primary Claude Code export shape.
-- **JSON array** of records (pretty-printed or single-line).
-- **Single JSON object** (optionally wrapping an `events` / `messages` array).
-- **Plain text**: kept as a single `unknown` note with a warning.
-
-The parser probes for common keys (`type`, `role`, `content`, `message`, `tool`,
-`tool_name`, `tool_use`, `tool_result`, `command`, `path`, `file_path`,
-`timestamp`, `error`) rather than assuming one exact layout. Records it does not
-recognise are preserved as `unknown` events with their raw data intact, and
-parsing warnings are reported separately. It never invents meaning when the
-source is ambiguous.
+The build type-checks the app and produces static files in `dist/`. The tests exercise the parser, the sample workflow and the Markdown export.
 
 ## Architecture
 
-A one-directional flow: raw input becomes a `ParseResult`, which pure analysis
-turns into a `SessionAnalysis`, which the React components render.
+| Step | Implementation |
+| --- | --- |
+| Inspect the input and split it into records | [Detect format](src/parser/detectFormat.ts) · [Split records](src/parser/split.ts) |
+| Map records to a common event model | [Normalize](src/parser/normalize.ts) · [Types](src/domain/event.ts) |
+| Classify events and relate results to tool calls | [Classify](src/parser/classify.ts) · [Analyze](src/parser/analyze.ts) |
+| Render the timeline and export a report | [Components](src/components/) · [Markdown](src/export/markdown.ts) |
 
-```
-input ─► parser pipeline (pure, never throws) ─► analyze (pure) ─► React (render) ─► Markdown export (pure)
-```
-
-The parser is split into single-responsibility, individually tested stages:
-
-- size guard and file decoding in `src/parser/index.ts` (`parseText` /
-  `parseFile`) and `detectFormat` (jsonl / json-array / json-object /
-  plain-text).
-- `src/parser/split`: text to raw records; malformed JSONL lines become
-  warnings, not throws.
-- `src/parser/normalize`: probes keys and fans assistant content blocks out
-  into events; unknown shapes preserved.
-- `src/parser/classify`: heuristic refinement (command / file_operation / plan /
-  verification), flagging guesses as `inferred`.
-- `src/parser/analyze`: pure reductions: counts, tool usage, files, failures,
-  verification, retries.
-- `src/export/markdown`: pure report builder.
-
-The normalized event model lives in `src/domain/event.ts`. See
-[`planning/02-architecture.md`](planning/02-architecture.md) for the full design.
+[Architecture notes](planning/02-architecture.md) explain the data flow. The [privacy source check](src/__tests__/privacy.test.ts) and [runtime network test](src/__tests__/egress.test.tsx) cover the local processing boundary.
 
 ## AI-agent development process
 
@@ -154,26 +96,14 @@ JSON), heuristic labelling, the Markdown export, safe rendering, and the two
 privacy guards. The mapping from each planned case to a test is in
 [`planning/05-test-plan.md`](planning/05-test-plan.md).
 
-## Trade-offs
+## Design decisions
 
-- **Local-only, no AI API.** Parsing and aggregation are deterministic; an LLM
-  would add a key, a cost, non-determinism, and a privacy hole for no gain. The
-  "insights" are honest heuristics, not an AI judgement.
-- **Heuristic classification, labelled as such.** Logs do not reliably state
-  "this was a retry" or "this verified the work". AgentTrace infers those from
-  command keywords and adjacency and flags every guess `inferred`, rather than
-  pretending certainty.
-- **Broad tolerance over perfect format support.** There is no single agent-log
-  standard; even Claude Code's `type` field is an open set. The parser degrades
-  gracefully (preserve as `unknown`, warn separately) instead of crashing on an
-  unexpected shape.
-- **Plain HTML/CSS, no charting library.** Counts render as text and simple
-  bars; a chart dependency would be weight for nothing.
-- **No persistence, no router, single in-memory state.** One screen, re-load in
-  one click.
+- **Local parsing.** The browser can group events and count tool calls without sending the log to a model.
+- **Visible uncertainty.** A command name can suggest a test or retry. The timeline labels those guesses `inferred` and keeps the original record available.
+- **Partial input.** A malformed line becomes an unknown event. You can still inspect the rest of the session.
+- **No saved history.** The app holds one session in memory. Save the Markdown report before reloading if you need a record.
 
-Full reasoning is in
-[`planning/04-decisions-and-tradeoffs.md`](planning/04-decisions-and-tradeoffs.md).
+See the [design notes](planning/04-decisions-and-tradeoffs.md) for the alternatives considered.
 
 ## Known limitations
 
