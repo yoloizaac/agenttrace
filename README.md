@@ -2,25 +2,17 @@
 
 **A coding agent says the tests pass. Which command ran, what failed first, and what changed in between?** AgentTrace turns the session log into a timeline you can inspect in your browser.
 
-[Sample log](examples/sample-session.jsonl) · [See the filtered timeline](docs/showcase/timeline.png) · [Export format](src/export/markdown.ts) · [Project notes](https://yoloizaac.com/projects/agenttrace/)
+[Try the sample](https://yoloizaac.com/projects/agenttrace/#sample) · [Original log](examples/sample-session.jsonl) · [Sample report](https://yoloizaac.com/projects/agenttrace-report.md) · [Export format](src/export/markdown.ts)
 
 [![AgentTrace with the synthetic sample loaded. The dashboard counts 28 events, ten tool calls and one failure.](docs/showcase/cover.png)](docs/showcase/overview.png)
 
 ## Trace a failed test in a minute
 
-Use Node.js 22 and npm from the repository root.
+[Open the interactive example](https://yoloizaac.com/projects/agenttrace/#sample). It uses the output of the AgentTrace parser on the bundled synthetic log. You can inspect the sequence without installing anything or sharing your own data.
 
-```sh
-npm ci
-npm run dev
-```
-
-Open the local URL printed by Vite, then choose **Load sample**. You can follow the entire example without providing your own logs.
-
-1. **Check the totals.** The bundled sample contains 28 events and ten tool calls. One tool result reports an error.
-2. **Find the recovery.** In Timeline, select **Verification** and **Error** together. Four entries remain. Expand them to inspect the failed test, the passing test and the build.
-3. **Check the edit.** Reset the filters and search for `exportCsv`. Compare the file changes around the failed check.
-4. **Keep a record.** Download the Markdown report to review the timeline outside the app.
+1. **Checks & error** shows four of the 28 events. Expand the first `npm test` to see the missing export.
+2. Select **exportCsv**. Open the file edit at 09:00:58 to compare the old and new function names.
+3. Return to **Checks & error**. Expand the second `npm test` to see three passing tests. The last command ran the build.
 
 ![AgentTrace filtering the bundled sample to three verification events and one error.](docs/showcase/timeline.png)
 
@@ -44,9 +36,11 @@ The browser parses the input locally. No account, API key or hosted model is req
 
 The UI warns above 10 MB and rejects files above 25 MB. The timeline displays at most 1,500 matching cards at once. Narrow the filters for longer sessions.
 
-## Installation and commands
+## Run the full app locally
 
-Requirements: Node 18+ and npm. Built and verified on Node 22 / npm 10.
+Use Node.js 22 and npm from the repository root. Start the dev server and open the URL printed by Vite. Select **Load sample** to see the full dashboard with 28 events, ten tool calls and one failure.
+
+In **Timeline**, select **Verification** and **Error** together to reproduce the four rows above. Select **Reset**, then search for `exportCsv`. You can also import a log and download a Markdown report.
 
 ```
 npm install      # install dependencies
@@ -69,6 +63,9 @@ The build type-checks the app and produces static files in `dist/`. The tests ex
 
 [Architecture notes](planning/02-architecture.md) explain the data flow. The [privacy source check](src/__tests__/privacy.test.ts) and [runtime network test](src/__tests__/egress.test.tsx) cover the local processing boundary.
 
+<details>
+<summary>Assessment evidence, review notes and design decisions</summary>
+
 ## AI-agent development process
 
 This repository was built for an AI-Native Builder assessment, using Claude Code
@@ -88,7 +85,7 @@ and [`planning/06-agent-contributions.md`](planning/06-agent-contributions.md).
 
 ## Testing
 
-`npm test` runs 47 Vitest assertions across parser correctness, every required
+`npm test` runs 47 Vitest tests across parser correctness, every required
 edge case (malformed JSONL, truncated line, JSON array, plain text, unknown
 type, error event, tool call + result, empty, oversized, unsafe HTML, array
 tool_result, MCP names, missing timestamps, duplicate ids, huge line, non-Claude
@@ -139,6 +136,8 @@ See the [design notes](planning/04-decisions-and-tradeoffs.md) for the alternati
 | Demo script | [`planning/09-demo-script.md`](planning/09-demo-script.md) |
 | Agent-log export note | [`planning/agent-logs/`](planning/agent-logs/) |
 | Final audit | [`planning/12-final-audit.md`](planning/12-final-audit.md) |
+
+</details>
 
 ## License
 

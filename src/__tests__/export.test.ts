@@ -15,6 +15,10 @@ describe('Markdown export (case 12)', () => {
     expect(md).toContain('## Failures');
     expect(md).toContain('## Verification actions');
     expect(md).toContain('## Timeline highlights');
+    expect(md).toContain('…');
+    const extended = { ...r, events: [...r.events, ...r.events] };
+    const longReport = buildMarkdown(extended, analyze(extended.events, extended.warnings));
+    expect(longReport).toContain('… and 26 more events.');
   });
 
   it('reflects real parsed data, not placeholders', () => {

@@ -112,7 +112,7 @@ export function buildMarkdown(
     lines.push(`- ${ts}[${e.category}] ${cell(e.title)}: ${snippet(e.content)}`);
   }
   if (result.events.length > highlights.length) {
-    lines.push(`- â€¦ and ${result.events.length - highlights.length} more events.`);
+    lines.push(`- … and ${result.events.length - highlights.length} more events.`);
   }
   lines.push('');
 
@@ -144,7 +144,7 @@ function cell(s: string): string {
 function snippet(content: string, max = 160): string {
   const flat = content.replace(/\r?\n/g, ' ').trim();
   if (flat.length === 0) return '(no content)';
-  return flat.length <= max ? cell(flat) : cell(flat.slice(0, max)) + 'â€¦';
+  return flat.length <= max ? cell(flat) : cell(flat.slice(0, max)) + '…';
 }
 
 function ref(e: AgentEvent): string {
